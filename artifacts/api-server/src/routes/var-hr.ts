@@ -4973,11 +4973,23 @@ router.post(
       res.status(400).json({ error: message(req, "invalidRequest") });
       return;
     }
+    // The employee enters the doctor/place address in the visit comment.
+    // Compare normalized address text, not GPS distance: multiple doctors in
+    // the same building must remain separate locations.
+    const normalizeVisitAddress = (value: string) =>
+      value
+        .normalize("NFKC")
+        .toLocaleLowerCase("ar")
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+        .replace(/[أإآٱ]/g, "ا")
+        .replace(/[ىي]/g, "ي")
+        .replace(/[ًٌٍَُِّْـ]/g, "")
+        .replace(/[.,،؛;:!?؟()[\]{}"']/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const normalizedComment = normalizeVisitAddress(comment);
     const existingLocations = await db
-      .select({
-        latitude: employeeWorkLocationsTable.latitude,
-        longitude: employeeWorkLocationsTable.longitude,
-      })
+      .select({ comment: employeeWorkLocationsTable.comment })
       .from(employeeWorkLocationsTable)
       .where(
         and(
@@ -4985,24 +4997,10 @@ router.post(
           eq(employeeWorkLocationsTable.employeeId, employee.id),
         ),
       );
-    const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-    const isDuplicateLocation = existingLocations.some((location) => {
-      const lat1 = Number(location.latitude);
-      const lon1 = Number(location.longitude);
-      const lat2 = parsed.data.latitude;
-      const lon2 = parsed.data.longitude;
-      const earthRadiusMeters = 6371000;
-      const deltaLat = toRadians(lat2 - lat1);
-      const deltaLon = toRadians(lon2 - lon1);
-      const haversine =
-        Math.sin(deltaLat / 2) ** 2 +
-        Math.cos(toRadians(lat1)) *
-          Math.cos(toRadians(lat2)) *
-          Math.sin(deltaLon / 2) ** 2;
-      const distanceMeters =
-        2 * earthRadiusMeters * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
-      return distanceMeters <= 30;
-    });
+    const isDuplicateLocation = existingLocations.some(
+      (location) =>
+        normalizeVisitAddress(location.comment) === normalizedComment,
+    );
     if (isDuplicateLocation) {
       res.status(200).json({ duplicate: true });
       return;
