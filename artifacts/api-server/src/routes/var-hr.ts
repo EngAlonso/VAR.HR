@@ -4988,23 +4988,6 @@ router.post(
         .replace(/\s+/g, " ")
         .trim();
     const normalizedComment = normalizeVisitAddress(comment);
-    const existingLocations = await db
-      .select({ comment: employeeWorkLocationsTable.comment })
-      .from(employeeWorkLocationsTable)
-      .where(
-        and(
-          eq(employeeWorkLocationsTable.companyId, context.companyId),
-          eq(employeeWorkLocationsTable.employeeId, employee.id),
-        ),
-      );
-    const isDuplicateLocation = existingLocations.some(
-      (location) =>
-        normalizeVisitAddress(location.comment) === normalizedComment,
-    );
-    if (isDuplicateLocation) {
-      res.status(200).json({ duplicate: true });
-      return;
-    }
     const recordedAt = parsed.data.capturedAt
       ? new Date(parsed.data.capturedAt)
       : new Date();
@@ -5020,6 +5003,24 @@ router.post(
             recordedDate !== dateOffset(localCalendarDate(new Date(), context.company.timezone), -1))))
     ) {
       res.status(400).json({ error: message(req, "invalidRequest") });
+      return;
+    }
+    const existingLocations = await db
+      .select({ comment: employeeWorkLocationsTable.comment })
+      .from(employeeWorkLocationsTable)
+      .where(
+        and(
+          eq(employeeWorkLocationsTable.companyId, context.companyId),
+          eq(employeeWorkLocationsTable.employeeId, employee.id),
+          eq(employeeWorkLocationsTable.workDate, recordedDate),
+        ),
+      );
+    const isDuplicateLocation = existingLocations.some(
+      (location) =>
+        normalizeVisitAddress(location.comment) === normalizedComment,
+    );
+    if (isDuplicateLocation) {
+      res.status(200).json({ duplicate: true });
       return;
     }
     const [row] = await db
