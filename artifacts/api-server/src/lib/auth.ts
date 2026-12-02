@@ -24,7 +24,8 @@ import {
 } from "@workspace/db";
 
 export const SESSION_COOKIE = "var_hr_session";
-export const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+// Keep personal-device sessions active for 30 days, including browser restarts.
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type AccountType =
   "platform_owner" | "company_owner" | "staff" | "employee";
