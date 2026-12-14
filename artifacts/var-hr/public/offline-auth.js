@@ -84,7 +84,7 @@
     }
 
     const isMe = url.pathname.endsWith("/api/auth/me") && method === "GET";
-    const isWorkspace = /\\/api\\/workspace(?:\\/|$)/.test(url.pathname) && method === "GET";
+    const isWorkspace = url.pathname.startsWith("/api/workspace") && method === "GET";
     const isLogin = url.pathname.endsWith("/api/auth/login") && method === "POST";
     const isLogout = url.pathname.endsWith("/api/auth/logout") && method === "POST";
 
