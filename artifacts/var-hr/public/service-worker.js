@@ -1,6 +1,6 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
-const SHELL_CACHE = "var-hr-shell-v45";
+const SHELL_CACHE = "var-hr-shell-v46";
 const PRIVATE_API_CACHE = "var-hr-private-api-v4";
 const CORE_SHELL_ASSETS = [
   basePath,
