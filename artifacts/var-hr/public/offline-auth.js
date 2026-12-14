@@ -60,8 +60,10 @@
   const clearPrivateApiCache = () => {
     try {
       if ("caches" in window) {
-        void window.caches.delete(PRIVATE_API_CACHE);
-        void ...PREVIOUS_PRIVATE_API_CACHES.map((cacheName) => window.caches.delete(cacheName)),
+        void Promise.all([
+          window.caches.delete(PRIVATE_API_CACHE),
+          ...PREVIOUS_PRIVATE_API_CACHES.map((cacheName) => window.caches.delete(cacheName)),
+        ]);
       }
     } catch {
       // Cache Storage may be unavailable in restricted browsing modes.
