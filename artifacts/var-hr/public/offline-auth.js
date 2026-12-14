@@ -188,6 +188,32 @@
           }
         }
       }
+      // A reachable API can still fail temporarily (for example 502/503/504
+      // during a backend restart). Keep the last authenticated snapshot usable
+      // for transient server failures, but never mask 401/403 authorization.
+      if (!response.ok && response.status >= 500 && response.status <= 599) {
+        if (isPrivateApi) {
+          const cachedResponse = await readApiResponse(url);
+          if (cachedResponse) {
+            const headers = new Headers(cachedResponse.headers);
+            headers.set("X-VARHR-Stale-API", "true");
+            return new Response(cachedResponse.body, {
+              status: cachedResponse.status,
+              statusText: cachedResponse.statusText,
+              headers,
+            });
+          }
+        }
+        if (isWorkspace) {
+          const workspace = readWorkspace();
+          if (workspace) {
+            return new Response(JSON.stringify(workspace), {
+              status: 200,
+              headers: { "Content-Type": "application/json", "X-VARHR-Offline-Workspace": "true", "X-VARHR-Stale-API": "true" },
+            });
+          }
+        }
+      }
       if (isLogout && response.ok) clearUser();
       return response;
     } catch (error) {
