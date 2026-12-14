@@ -71,7 +71,7 @@ export function PwaInstallButton() {
       onClick={handleInstall}
       aria-label="تثبيت تطبيق VAR HR"
       title="تثبيت التطبيق"
-      className="fixed bottom-5 left-5 z-[90] inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-300/40 bg-[#071a33] px-4 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-[#102b4d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="fixed bottom-24 left-4 z-[25] inline-flex min-h-10 items-center gap-2 rounded-full border border-amber-300/40 bg-[#071a33] px-3 py-2 text-sm font-semibold text-white shadow-xl transition hover:bg-[#102b4d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 md:bottom-5 md:left-5 md:z-[90] md:px-4 md:py-3"
     >
       <Download className="h-4 w-4 text-amber-300" />
       <span>تثبيت التطبيق</span>
