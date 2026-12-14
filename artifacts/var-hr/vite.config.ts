@@ -63,6 +63,8 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, 'dist/public'),
     emptyOutDir: true,
+    // Emit a manifest so the service worker can precache every JS/CSS bundle.
+    manifest: true,
   },
   server: {
     port,
