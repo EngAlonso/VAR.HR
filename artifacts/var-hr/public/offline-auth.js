@@ -44,10 +44,23 @@
     }
   };
 
+  const clearWorkspace = () => {
+    try {
+      window.localStorage.removeItem(WORKSPACE_CACHE_KEY);
+    } catch {
+      // Ignore storage restrictions.
+    }
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_OFFLINE_WORKSPACE" });
+    } catch {
+      // The service worker may not be available yet.
+    }
+  };
+
   const clearUser = () => {
     try {
       window.localStorage.removeItem(CACHE_KEY);
-      window.localStorage.removeItem(WORKSPACE_CACHE_KEY);
+      clearWorkspace();
     } catch {
       // Ignore storage restrictions.
     }
@@ -96,6 +109,7 @@
         const payload = await response.clone().json().catch(() => null);
         saveUser(payload?.user);
       } else if (isLogin && response.ok) {
+        clearWorkspace();
         const payload = await response.clone().json().catch(() => null);
         saveUser(payload?.user);
       }
