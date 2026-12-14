@@ -1,7 +1,7 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
-const SHELL_CACHE = "var-hr-shell-v43";
-const PRIVATE_WORKSPACE_CACHE = "var-hr-private-workspace-v1";
+const SHELL_CACHE = "var-hr-shell-v44";
+const PRIVATE_API_CACHE = "var-hr-private-api-v2";
 const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
@@ -97,7 +97,11 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("var-hr-shell-") && key !== SHELL_CACHE)
+            .filter(
+              (key) =>
+                (key.startsWith("var-hr-shell-") && key !== SHELL_CACHE) ||
+                key === "var-hr-private-workspace-v1",
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -112,25 +116,29 @@ self.addEventListener("fetch", (event) => {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    (url.pathname.includes("/api/") && url.pathname !== `${basePath}api/workspace`) ||
     url.pathname.endsWith("/service-worker.js")
   ) {
     return;
   }
 
-  // Cache only the signed-in workspace bootstrap. Other API responses remain network-only.
-  if (request.method === "GET" && url.pathname === `${basePath}api/workspace`) {
+  // Auth endpoints remain network-only; offline-auth.js handles the limited
+  // cached profile fallback. Other GET APIs use network-first caching so pages
+  // can show their last successfully loaded data when the device is offline.
+  if (url.pathname.startsWith(`${basePath}api/`)) {
+    if (url.pathname.startsWith(`${basePath}api/auth/`)) return;
+
     event.respondWith(
       fetch(request)
         .then(async (response) => {
-          if (response.ok) {
-            const cache = await caches.open(PRIVATE_WORKSPACE_CACHE);
+          const contentType = response.headers.get("content-type") || "";
+          if (response.status === 200 && contentType.toLowerCase().includes("application/json")) {
+            const cache = await caches.open(PRIVATE_API_CACHE);
             await cache.put(request, response.clone());
           }
           return response;
         })
         .catch(async () => {
-          const cache = await caches.open(PRIVATE_WORKSPACE_CACHE);
+          const cache = await caches.open(PRIVATE_API_CACHE);
           return (await cache.match(request)) || Response.error();
         }),
     );
@@ -241,7 +249,15 @@ self.addEventListener("notificationclose", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "CLEAR_OFFLINE_WORKSPACE") {
-    event.waitUntil(caches.delete(PRIVATE_WORKSPACE_CACHE));
+  if (
+    event.data?.type === "CLEAR_PRIVATE_API_CACHE" ||
+    event.data?.type === "CLEAR_OFFLINE_WORKSPACE"
+  ) {
+    event.waitUntil(
+      Promise.all([
+        caches.delete(PRIVATE_API_CACHE),
+        caches.delete("var-hr-private-workspace-v1"),
+      ]),
+    );
   }
 });

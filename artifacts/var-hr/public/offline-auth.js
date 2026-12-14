@@ -6,6 +6,7 @@
   // genuine network failure; the server remains authoritative whenever online.
   const CACHE_KEY = "varhr.offline-account.v1";
   const WORKSPACE_CACHE_KEY = "varhr.offline-workspace.v1";
+  const PRIVATE_API_CACHE = "var-hr-private-api-v2";
   const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   const nativeFetch = window.fetch.bind(window);
 
@@ -50,8 +51,19 @@
     } catch {
       // Ignore storage restrictions.
     }
+    clearPrivateApiCache();
+  };
+
+  // API responses contain account- and company-specific data. Clear the
+  // offline snapshot whenever the authenticated account changes or expires.
+  const clearPrivateApiCache = () => {
     try {
-      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_OFFLINE_WORKSPACE" });
+      if ("caches" in window) void window.caches.delete(PRIVATE_API_CACHE);
+    } catch {
+      // Cache Storage may be unavailable in restricted browsing modes.
+    }
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_API_CACHE" });
     } catch {
       // The service worker may not be available yet.
     }
