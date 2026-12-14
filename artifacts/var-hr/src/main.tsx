@@ -34,6 +34,7 @@ createRoot(document.getElementById('root')!, {
     <>
       <App />
       <IntroOverlay />
+      <PwaInstallButton />
     </>
   </ErrorBoundary>,
 );
