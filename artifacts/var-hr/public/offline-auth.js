@@ -6,8 +6,8 @@
   // genuine network failure; the server remains authoritative whenever online.
   const CACHE_KEY = "varhr.offline-account.v1";
   const WORKSPACE_CACHE_KEY = "varhr.offline-workspace.v1";
-  const PRIVATE_API_CACHE = "var-hr-private-api-v3";
-  const PREVIOUS_PRIVATE_API_CACHE = "var-hr-private-api-v2";
+  const PRIVATE_API_CACHE = "var-hr-private-api-v4";
+  const PREVIOUS_PRIVATE_API_CACHES = ["var-hr-private-api-v3", "var-hr-private-api-v2"];
   const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
   const nativeFetch = window.fetch.bind(window);
 
@@ -61,7 +61,7 @@
     try {
       if ("caches" in window) {
         void window.caches.delete(PRIVATE_API_CACHE);
-        void window.caches.delete(PREVIOUS_PRIVATE_API_CACHE);
+        void ...PREVIOUS_PRIVATE_API_CACHES.map((cacheName) => window.caches.delete(cacheName)),
       }
     } catch {
       // Cache Storage may be unavailable in restricted browsing modes.
@@ -70,6 +70,46 @@
       navigator.serviceWorker?.controller?.postMessage({ type: "CLEAR_PRIVATE_API_CACHE" });
     } catch {
       // The service worker may not be available yet.
+    }
+  };
+
+  const isPrivateApiGet = (url, method) =>
+    method === "GET" &&
+    url.origin === window.location.origin &&
+    url.pathname.startsWith("/api/") &&
+    !url.pathname.startsWith("/api/auth/");
+
+  const cacheApiResponse = async (url, response) => {
+    if (
+      response.status !== 200 ||
+      !(response.headers.get("content-type") || "").toLowerCase().includes("json") ||
+      !("caches" in window)
+    ) return;
+    try {
+      const cache = await window.caches.open(PRIVATE_API_CACHE);
+      const copy = response.clone();
+      const headers = new Headers(copy.headers);
+      headers.delete("vary");
+      headers.delete("set-cookie");
+      headers.delete("set-cookie2");
+      headers.delete("content-length");
+      await cache.put(url.href, new Response(copy.body, {
+        status: copy.status,
+        statusText: copy.statusText,
+        headers,
+      }));
+    } catch {
+      // Offline cache failures must never break a successful online request.
+    }
+  };
+
+  const readApiResponse = async (url) => {
+    if (!("caches" in window)) return null;
+    try {
+      const cache = await window.caches.open(PRIVATE_API_CACHE);
+      return await cache.match(url.href);
+    } catch {
+      return null;
     }
   };
 
@@ -116,6 +156,7 @@
     const isWorkspace = url.pathname.startsWith("/api/workspace") && method === "GET";
     const isLogin = url.pathname.endsWith("/api/auth/login") && method === "POST";
     const isLogout = url.pathname.endsWith("/api/auth/logout") && method === "POST";
+    const isPrivateApi = isPrivateApiGet(url, method);
 
     try {
       const response = await nativeFetch(input, init);
@@ -128,6 +169,9 @@
         clearWorkspace();
         const payload = await response.clone().json().catch(() => null);
         saveUser(payload?.user);
+      }
+      if (isPrivateApi && response.ok) {
+        await cacheApiResponse(url, response);
       }
       if (isWorkspace && response.ok) {
         const payload = await response.clone().json().catch(() => null);
@@ -154,6 +198,10 @@
             headers: { "Content-Type": "application/json", "X-VARHR-Offline-Session": "true" },
           });
         }
+      }
+      if (isPrivateApi) {
+        const cachedResponse = await readApiResponse(url);
+        if (cachedResponse) return cachedResponse;
       }
       if (isWorkspace) {
         const workspace = readWorkspace();
