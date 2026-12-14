@@ -1,8 +1,12 @@
 const basePath = new URL("./", self.location.href).pathname;
-const SHELL_CACHE = "var-hr-shell-v38";
-const SHELL_ASSETS = [
+// Bump the shell cache so existing installs fetch the offline-auth bootstrap.
+const SHELL_CACHE = "var-hr-shell-v39";
+const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
+  `${basePath}offline-auth.js`,
+];
+const OPTIONAL_SHELL_ASSETS = [
   `${basePath}manifest.webmanifest`,
   `${basePath}favicon.svg`,
   `${basePath}icons/icon-180.png`,
@@ -16,9 +20,9 @@ function resolveNotificationUrl(value) {
     return new URL(basePath, self.location.origin).href;
   }
 
-  if (/^https?:\/\//i.test(value)) return value;
+  if (/^https?:\\/\\//i.test(value)) return value;
 
-  const relativePath = value.replace(/^\/+/, "");
+  const relativePath = value.replace(/^\\/+/, "");
   return new URL(relativePath, new URL(basePath, self.location.origin)).href;
 }
 
@@ -32,9 +36,22 @@ async function notifyClients(message) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) =>
-      cache.addAll(SHELL_ASSETS).catch(() => undefined),
-    ),
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      // The HTML and offline-auth bootstrap are essential: without the
+      // bootstrap, the cached app cannot restore its locally saved account.
+      await cache.addAll(CORE_SHELL_ASSETS);
+      // Optional branding/media assets must not prevent offline sign-in.
+      await Promise.all(
+        OPTIONAL_SHELL_ASSETS.map(async (asset) => {
+          try {
+            const response = await fetch(asset, { cache: "reload" });
+            if (response.ok) await cache.put(asset, response);
+          } catch {
+            // Keep installing even if an optional asset is unavailable.
+          }
+        }),
+      );
+    }),
   );
   self.skipWaiting();
 });
