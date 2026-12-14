@@ -60,7 +60,7 @@
   const clearUser = () => {
     try {
       window.localStorage.removeItem(CACHE_KEY);
-      window.localStorage.removeItem(WORKSPACE_CACHE_KEY);
+      clearWorkspace();
     } catch {
       // Ignore storage restrictions.
     }
