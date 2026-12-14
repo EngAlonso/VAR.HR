@@ -1,6 +1,7 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
-const SHELL_CACHE = "var-hr-shell-v42";
+const SHELL_CACHE = "var-hr-shell-v43";
+const PRIVATE_WORKSPACE_CACHE = "var-hr-private-workspace-v1";
 const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
@@ -111,9 +112,28 @@ self.addEventListener("fetch", (event) => {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    url.pathname.includes("/api/") ||
+    (url.pathname.includes("/api/") && url.pathname !== `${basePath}api/workspace`) ||
     url.pathname.endsWith("/service-worker.js")
   ) {
+    return;
+  }
+
+  // Cache only the signed-in workspace bootstrap. Other API responses remain network-only.
+  if (request.method === "GET" && url.pathname === `${basePath}api/workspace`) {
+    event.respondWith(
+      fetch(request)
+        .then(async (response) => {
+          if (response.ok) {
+            const cache = await caches.open(PRIVATE_WORKSPACE_CACHE);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(PRIVATE_WORKSPACE_CACHE);
+          return (await cache.match(request)) || Response.error();
+        }),
+    );
     return;
   }
 
@@ -218,4 +238,10 @@ self.addEventListener("notificationclose", (event) => {
   event.waitUntil(
     notifyClients({ type: "NOTIFICATION_CLOSED", notificationId }),
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "CLEAR_OFFLINE_WORKSPACE") {
+    event.waitUntil(caches.delete(PRIVATE_WORKSPACE_CACHE));
+  }
 });
