@@ -7408,7 +7408,7 @@ function Shell({ children }: { children: ReactNode }) {
   if (workspaceQuery.isError || !workspaceQuery.data) {
     return (
       <WorkspaceState
-        kind={workspaceStatus === 403 ? "error" : "unauthorized"}
+        kind={workspaceStatus === 401 ? "unauthorized" : "error"}
         retry={() => void workspaceQuery.refetch()}
       />
     );
