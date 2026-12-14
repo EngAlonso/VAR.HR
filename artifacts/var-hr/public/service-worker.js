@@ -54,7 +54,7 @@ self.addEventListener("install", (event) => {
               Object.values(manifest).flatMap((entry) => [
                 entry.file,
                 ...(Array.isArray(entry.css) ? entry.css : []),
-              ]).filter((file) => typeof file === "string" && /\\.(js|css)$/.test(file)),
+              ]).filter((file) => typeof file === "string" && /\.(js|css)$/.test(file)),
             ),
           ];
           await Promise.all(
@@ -68,7 +68,6 @@ self.addEventListener("install", (event) => {
               }
             }),
           );
-          await cache.put(manifestUrl.href, manifestResponse);
         }
       } catch {
         // A missing manifest must not block the normal online application.
