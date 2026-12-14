@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { IntroOverlay } from '@/components/IntroOverlay';
+import { PwaInstallButton } from '@/components/PwaInstallButton';
 import { registerNotificationServiceWorker } from '@/lib/notification-service-worker';
 import { initializePwaInstall } from '@/lib/pwa-install';
 
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!, {
     <>
       <App />
       <IntroOverlay />
+      <PwaInstallButton />
     </>
   </ErrorBoundary>,
 );

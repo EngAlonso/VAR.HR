@@ -1,7 +1,7 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
 const SHELL_CACHE = "var-hr-shell-v45";
-const PRIVATE_API_CACHE = "var-hr-private-api-v3";
+const PRIVATE_API_CACHE = "var-hr-private-api-v4";
 const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
@@ -100,6 +100,7 @@ self.addEventListener("activate", (event) => {
             .filter(
               (key) =>
                 (key.startsWith("var-hr-shell-") && key !== SHELL_CACHE) ||
+                (key.startsWith("var-hr-private-api-") && key !== PRIVATE_API_CACHE) ||
                 key === "var-hr-private-workspace-v1",
             )
             .map((key) => caches.delete(key)),
@@ -280,6 +281,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       Promise.all([
         caches.delete(PRIVATE_API_CACHE),
+        caches.delete("var-hr-private-api-v3"),
         caches.delete("var-hr-private-api-v2"),
         caches.delete("var-hr-private-workspace-v1"),
       ]),

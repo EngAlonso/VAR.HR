@@ -14,6 +14,17 @@ function notifySubscribers() {
   subscribers.forEach((subscriber) => subscriber());
 }
 
+export function isPwaInstalled() {
+  if (typeof window === "undefined") return false;
+  const navigatorWithStandalone = window.navigator as Navigator & {
+    standalone?: boolean;
+  };
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches === true ||
+    navigatorWithStandalone.standalone === true
+  );
+}
+
 export function initializePwaInstall() {
   if (
     initialized ||
@@ -27,6 +38,10 @@ export function initializePwaInstall() {
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     deferredInstallPrompt = event as PwaInstallPromptEvent;
+    notifySubscribers();
+  });
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
     notifySubscribers();
   });
 }
