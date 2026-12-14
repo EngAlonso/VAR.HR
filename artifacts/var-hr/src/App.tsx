@@ -7182,9 +7182,21 @@ function InitialFounderSetup({ onComplete }: { onComplete: () => void }) {
   );
 }
 
+function readOfflineAuthAccount(): AuthAccount | null {
+  try {
+    return (
+      window as Window & {
+        VARHROfflineAuth?: { getCachedUser?: () => AuthAccount | null };
+      }
+    ).VARHROfflineAuth?.getCachedUser?.() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function AuthGate() {
-  const [account, setAccount] = useState<AuthAccount | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [account, setAccount] = useState<AuthAccount | null>(() => readOfflineAuthAccount());
+  const [loading, setLoading] = useState(() => !readOfflineAuthAccount());
   const [setupAvailable, setSetupAvailable] = useState(false);
   const [location, setLocation] = useLocation();
   const { locale, setLocale } = useI18n();
@@ -7197,25 +7209,31 @@ function AuthGate() {
     setLocation("/login");
   };
   useEffect(() => {
-    void Promise.all([
-      authRequest<{ user: AuthAccount }>("/api/auth/me"),
-      authRequest<{ setupAvailable: boolean }>(
-        "/api/auth/provision/platform-owner/status",
-      ),
-    ])
-      .then(([session, setup]) => {
-        setAccount(session.user);
-        setSetupAvailable(setup.setupAvailable);
-      })
-      .catch(async () => {
-        setAccount(null);
-        await authRequest<{ setupAvailable: boolean }>(
+    let cancelled = false;
+    const restoreSession = async () => {
+      try {
+        const session = await authRequest<{ user: AuthAccount }>("/api/auth/me");
+        if (!cancelled) setAccount(session.user);
+      } catch {
+        // A network failure keeps the last locally cached profile. A real
+        // 401/403 is cleared by offline-auth.js and therefore returns null.
+        if (!cancelled) setAccount(readOfflineAuthAccount());
+      }
+      try {
+        const setup = await authRequest<{ setupAvailable: boolean }>(
           "/api/auth/provision/platform-owner/status",
-        )
-          .then((setup) => setSetupAvailable(setup.setupAvailable))
-          .catch(() => setSetupAvailable(false));
-      })
-      .finally(() => setLoading(false));
+        );
+        if (!cancelled) setSetupAvailable(setup.setupAvailable);
+      } catch {
+        if (!cancelled) setSetupAvailable(false);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void restoreSession();
+    return () => {
+      cancelled = true;
+    };
   }, []);
   useEffect(() => {
     if (!account) return;
