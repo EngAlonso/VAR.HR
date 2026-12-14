@@ -51,6 +51,12 @@
     }
   };
 
+  // Expose a read-only profile accessor so React can restore the signed-in
+  // shell synchronously before attempting any network request.
+  window.VARHROfflineAuth = Object.freeze({
+    getCachedUser: readCache,
+  });
+
   window.fetch = async (input, init) => {
     let url;
     let method;
