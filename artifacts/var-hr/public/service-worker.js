@@ -20,12 +20,12 @@ function resolveNotificationUrl(value) {
     return new URL(basePath, self.location.origin).href;
   }
 
-  if (/^https?:\\/\\//i.test(value)) return value;
+  if (value.startsWith("http://") || value.startsWith("https://")) return value;
 
-  const relativePath = value.replace(/^\\/+/, "");
+  let relativePath = value;
+  while (relativePath.startsWith("/")) relativePath = relativePath.slice(1);
   return new URL(relativePath, new URL(basePath, self.location.origin)).href;
 }
-
 async function notifyClients(message) {
   const clients = await self.clients.matchAll({
     type: "window",
