@@ -280,6 +280,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       Promise.all([
         caches.delete(PRIVATE_API_CACHE),
+        caches.delete("var-hr-private-api-v2"),
         caches.delete("var-hr-private-workspace-v1"),
       ]),
     );
