@@ -1,7 +1,7 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
-const SHELL_CACHE = "var-hr-shell-v44";
-const PRIVATE_API_CACHE = "var-hr-private-api-v2";
+const SHELL_CACHE = "var-hr-shell-v45";
+const PRIVATE_API_CACHE = "var-hr-private-api-v3";
 const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
@@ -131,15 +131,39 @@ self.addEventListener("fetch", (event) => {
       fetch(request)
         .then(async (response) => {
           const contentType = response.headers.get("content-type") || "";
-          if (response.status === 200 && contentType.toLowerCase().includes("application/json")) {
-            const cache = await caches.open(PRIVATE_API_CACHE);
-            await cache.put(request, response.clone());
+          if (response.status === 200 && contentType.toLowerCase().includes("json")) {
+            // Cache by URL rather than the original Request. API responses may
+            // carry Vary headers (for example Cookie or Authorization) that
+            // make Cache.match fail when browser-managed headers are absent
+            // from a later offline request. Strip Vary from the stored copy.
+            try {
+              const cache = await caches.open(PRIVATE_API_CACHE);
+              const cachedResponse = response.clone();
+              const headers = new Headers(cachedResponse.headers);
+              headers.delete("vary");
+              headers.delete("set-cookie");
+              headers.delete("set-cookie2");
+              headers.delete("content-length");
+              const cacheable = new Response(cachedResponse.body, {
+                status: cachedResponse.status,
+                statusText: cachedResponse.statusText,
+                headers,
+              });
+              await cache.put(url.href, cacheable);
+            } catch {
+              // A cache write failure must never turn a successful online API
+              // response into an application error.
+            }
           }
           return response;
         })
         .catch(async () => {
-          const cache = await caches.open(PRIVATE_API_CACHE);
-          return (await cache.match(request)) || Response.error();
+          try {
+            const cache = await caches.open(PRIVATE_API_CACHE);
+            return (await cache.match(url.href)) || Response.error();
+          } catch {
+            return Response.error();
+          }
         }),
     );
     return;
@@ -256,6 +280,7 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       Promise.all([
         caches.delete(PRIVATE_API_CACHE),
+        caches.delete("var-hr-private-api-v2"),
         caches.delete("var-hr-private-workspace-v1"),
       ]),
     );
