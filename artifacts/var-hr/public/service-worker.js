@@ -1,6 +1,6 @@
 const basePath = new URL("./", self.location.href).pathname;
 // Bump the shell cache so existing installs fetch the offline-auth bootstrap.
-const SHELL_CACHE = "var-hr-shell-v39";
+const SHELL_CACHE = "var-hr-shell-v40";
 const CORE_SHELL_ASSETS = [
   basePath,
   `${basePath}index.html`,
@@ -40,6 +40,40 @@ self.addEventListener("install", (event) => {
       // The HTML and offline-auth bootstrap are essential: without the
       // bootstrap, the cached app cannot restore its locally saved account.
       await cache.addAll(CORE_SHELL_ASSETS);
+
+      // The HTML shell alone is not enough: after a cold offline launch the
+      // browser must also have the compiled React entry point and its chunks.
+      // Vite emits a manifest containing every static and lazy-loaded bundle.
+      try {
+        const manifestUrl = new URL(`${basePath}.vite/manifest.json`, self.location.origin);
+        const manifestResponse = await fetch(manifestUrl, { cache: "reload" });
+        if (manifestResponse.ok) {
+          const manifest = await manifestResponse.json();
+          const bundleFiles = [
+            ...new Set(
+              Object.values(manifest).flatMap((entry) => [
+                entry.file,
+                ...(Array.isArray(entry.css) ? entry.css : []),
+              ]).filter((file) => typeof file === "string" && /\\.(js|css)$/.test(file)),
+            ),
+          ];
+          await Promise.all(
+            bundleFiles.map(async (file) => {
+              const assetUrl = new URL(file, new URL(basePath, self.location.origin));
+              try {
+                const response = await fetch(assetUrl, { cache: "reload" });
+                if (response.ok) await cache.put(assetUrl.href, response);
+              } catch {
+                // Keep the worker install alive; successful bundles are retained.
+              }
+            }),
+          );
+          await cache.put(manifestUrl.href, manifestResponse);
+        }
+      } catch {
+        // A missing manifest must not block the normal online application.
+      }
+
       // Optional branding/media assets must not prevent offline sign-in.
       await Promise.all(
         OPTIONAL_SHELL_ASSETS.map(async (asset) => {
